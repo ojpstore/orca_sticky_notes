@@ -76,7 +76,8 @@ test('CLI가 stdout JSON으로 알린 실패 이유를 오류 메시지로 쓴�
   const failed = new Error('Command failed: orca')
   const stdout = JSON.stringify({ ok: false, error: { code: 'runtime_unavailable', message: 'Start the Orca app first.' } })
   assert.throws(() => cliResult(failed, stdout), /Start the Orca app first\./)
-  assert.throws(() => cliResult(failed, ''), /Command failed: orca/)
+  assert.throws(() => cliResult(Object.assign(new Error('Command failed: orca'), { code: 3 }), ''), /Command failed: orca \(종료 코드 3\)/)
+  assert.throws(() => cliResult(Object.assign(new Error('Command failed: orca'), { killed: true, signal: 'SIGTERM' }), ''), /시간 초과/)
   assert.deepEqual(cliResult(null, JSON.stringify({ ok: true, result: { terminals: [] } })), { terminals: [] })
 })
 

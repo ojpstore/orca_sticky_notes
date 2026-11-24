@@ -74,7 +74,11 @@ export function cliResult(error, stdout) {
     if (!error) throw new Error('orca CLI가 JSON이 아닌 응답을 보냈습니다.')
   }
   if (reply?.ok) return reply.result
-  throw reply?.error?.message ? new Error(reply.error.message) : (error ?? new Error('orca CLI가 실패했습니다.'))
+  if (reply?.error?.message) throw new Error(reply.error.message)
+  // 출력 없이 실패하면 execFile 메시지에 명령줄만 남아 원인을 알 수 없다(다른 PC에서 겪음).
+  if (error?.killed) throw new Error('orca CLI가 응답하지 않아 시간 초과로 중단했습니다. Orca가 실행 중인지 확인하세요.')
+  if (error) throw new Error(`${error.message.trim()} (종료 코드 ${error.code ?? error.signal})`)
+  throw new Error('orca CLI가 실패했습니다.')
 }
 
 const listTerminals = () =>
@@ -86,7 +90,7 @@ const listTerminals = () =>
         // 워커 환경에는 APPDATA가 없어서 CLI가 Orca 런타임을 찾지 못한다.
         env: { ...process.env, APPDATA: process.env.APPDATA ?? join(homedir(), 'AppData', 'Roaming') },
         maxBuffer: 32 * 1024 * 1024,
-        timeout: 10000,
+        timeout: 30000, // 느린 PC에서 CLI 첫 실행이 10초를 넘겨 출력 없이 강제 종료됐다.
         windowsHide: true
       },
       (error, stdout) => {
