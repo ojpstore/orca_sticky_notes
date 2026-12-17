@@ -58,6 +58,7 @@ test('제목 없이 저장된 기존 메모도 읽을 수 있다', () => {
   const [old] = withDefaults([{ id: 'a', html: 'x', text: 'x', color: 'blue', updatedAt: 1 }])
   assert.equal(old.title, '')
   assert.equal(old.pinned, false)
+  assert.equal(old.locked, false)
   assert.equal(old.createdAt, 1)
   assert.deepEqual(persistable([old]), [old])
   assert.equal(withDefaults([{ ...old, title: '유지' }])[0].title, '유지')
@@ -214,4 +215,11 @@ test('다중 창 동기화는 최신 수정본과 삭제 기록을 함께 반영
   assert.deepEqual(groups.map((g) => g.id), ['g1', 'g2'])
 
   assert.deepEqual(pruneDeleted({ old: 100, fresh: 950 }, 1000, 100), { fresh: 950 })
+})
+
+test('잠긴 메모를 복제하면 복사본은 잠기지 않고, 잠금 필드가 있는 백업을 읽는다', () => {
+  const locked = { ...note('비밀', 1), locked: true }
+  assert.equal(duplicateNote(locked, 2).locked, false)
+  assert.equal(parseBackup(backupJson([locked])).notes[0].locked, true)
+  assert.throws(() => parseBackup(JSON.stringify({ notes: [{ ...locked, locked: 'yes' }] })))
 })

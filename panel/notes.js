@@ -30,13 +30,14 @@ export const newNote = (now = Date.now(), group = '') => ({
   text: '',
   color: 'yellow',
   pinned: false,
+  locked: false,
   createdAt: now,
   updatedAt: now
 })
 
 // 이전 버전이 저장한 메모에는 없는 필드를 채운다. 작성일자는 기록된 적이 없어서 수정 시각으로 대신한다.
 export const withDefaults = (stored) =>
-  stored.map((note) => ({ title: '', pinned: false, group: '', createdAt: note.updatedAt, ...note }))
+  stored.map((note) => ({ title: '', pinned: false, locked: false, group: '', createdAt: note.updatedAt, ...note }))
 
 export const newGroup = (name, now = Date.now()) => ({ id: newId(now), name })
 
@@ -73,6 +74,7 @@ export function duplicateNote(note, now = Date.now()) {
     ...rest,
     id: newId(now),
     title: note.title.trim() ? `${note.title} (복사본)` : '',
+    locked: false,
     createdAt: now,
     updatedAt: now
   }
@@ -141,6 +143,7 @@ const isNote = (note) =>
   typeof (note.group ?? '') === 'string' &&
   Object.hasOwn(COLORS, note.color) &&
   typeof note.pinned === 'boolean' &&
+  typeof (note.locked ?? false) === 'boolean' &&
   (note.order === undefined || Number.isFinite(note.order)) &&
   Number.isFinite(note.createdAt) &&
   Number.isFinite(note.updatedAt)

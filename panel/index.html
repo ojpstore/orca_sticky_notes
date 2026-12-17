@@ -104,6 +104,8 @@
       .card-title[aria-expanded='true']::before { content: '▾'; }
       .card-pin { flex: none; width: 13px; height: 13px; margin-right: auto; color: var(--c); }
       .card-title .card-pin { display: inline-block; margin-right: 5px; vertical-align: -2px; }
+      .card-lock { flex: none; width: 12px; height: 12px; color: var(--orca-muted-foreground); }
+      .card-title .card-lock { display: inline-block; margin-right: 5px; vertical-align: -1px; }
       .apply {
         flex: none;
         height: 22px;
@@ -333,6 +335,9 @@
         <button id="pin" class="icon" aria-label="고정" title="고정" aria-pressed="false">
           <svg viewBox="0 0 20 20"><path d="M7 3h6M8 3v5.500L5.500 12h9L12 8.500V3M10 12v5" /></svg>
         </button>
+        <button id="lock" class="icon" aria-label="잠금" title="잠금 (삭제 방지)" aria-pressed="false">
+          <svg viewBox="0 0 20 20"><rect x="4.5" y="9" width="11" height="8" rx="1.5" /><path d="M7 9V6.5a3 3 0 0 1 6 0V9" /></svg>
+        </button>
         <button id="duplicate" class="icon" aria-label="메모 복제" title="메모 복제 (Ctrl+D)">
           <svg viewBox="0 0 20 20"><rect x="7" y="7" width="9" height="9" rx="1.5" /><path d="M5 13H4.5A1.5 1.5 0 0 1 3 11.5v-7A1.5 1.5 0 0 1 4.5 3h7A1.5 1.5 0 0 1 13 4.5V5" /></svg>
         </button>
@@ -545,6 +550,7 @@
                 editor.innerHTML = current.html
                 $('note-group').value = current.group
                 $('pin').setAttribute('aria-pressed', String(current.pinned))
+                syncLock()
                 renderSwatches()
               }
             }
@@ -819,6 +825,16 @@
           pin.setAttribute('role', 'img')
           pin.setAttribute('aria-label', '고정됨')
           ;(top.querySelector('.card-title') ?? top).prepend(pin) // 제목 안에 넣어야 접기 아이콘이 맨 앞에 온다.
+        }
+        if (note.locked) {
+          const lock = $('lock').querySelector('svg').cloneNode(true)
+          lock.classList.add('card-lock')
+          lock.setAttribute('role', 'img')
+          lock.setAttribute('aria-label', '잠김')
+          const heading = top.querySelector('.card-title')
+          const pin = top.querySelector('.card-pin')
+          if (pin) pin.after(lock)
+          else (heading ?? top).prepend(lock)
         }
         body.append(preview)
         onActivate(body, () => openNote(note))
@@ -1117,6 +1133,16 @@
         $('emoji-query').focus()
       }
 
+      // 잠긴 메모는 삭제 버튼을 막는다.
+      function syncLock() {
+        const locked = Boolean(current?.locked)
+        $('lock').setAttribute('aria-pressed', String(locked))
+        $('lock').title = locked ? '잠금 해제' : '잠금 (삭제 방지)'
+        $('delete').disabled = locked
+        $('delete').title = locked ? '잠긴 메모는 삭제할 수 없습니다' : '메모 삭제'
+        if (locked) $('confirm').hidden = true
+      }
+
       function openNote(note) {
         current = note
         title.value = note.title
@@ -1127,6 +1153,7 @@
         togglePalette(false)
         toggleEmojis(false)
         $('confirm').hidden = true
+        syncLock()
         renderSwatches()
         $('list').hidden = true
         $('note').hidden = false
@@ -1158,6 +1185,7 @@
       }
 
       function deleteCurrent() {
+        if (current?.locked) return
         const removed = current
         const hadContent = removed && persistable([removed]).length > 0
         if (hadContent) {
@@ -1529,6 +1557,12 @@
         $('pin').setAttribute('aria-pressed', String(current.pinned))
         scheduleSave()
       })
+      $('lock').addEventListener('click', () => {
+        current.locked = !current.locked
+        current.updatedAt = Date.now()
+        syncLock()
+        scheduleSave()
+      })
       $('duplicate').addEventListener('click', duplicateCurrent)
       $('palette').addEventListener('click', () => togglePalette($('swatches').hidden))
       $('emoji').addEventListener('click', () => toggleEmojis($('emojis').hidden || emojiTarget !== title, title))
@@ -1537,6 +1571,7 @@
       $('format-emoji').addEventListener('mousedown', (event) => event.preventDefault()) // 편집기 선택 영역 유지
       $('format-emoji').addEventListener('click', () => toggleEmojis($('emojis').hidden || emojiTarget !== editor, editor))
       $('delete').addEventListener('click', () => {
+        if (current.locked) return
         if (confirmDelete && persistable([current]).length) $('confirm').hidden = false
         else deleteCurrent()
       })
